@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.7
+
+- Show the auto-compact window Claude Code actually uses when it is `"auto"` or unset. Claude Code 2.1.334 made 1M models compact near 400K by default, and 2.1.336 rebased `used_percentage` onto that window, but stdin still reports only the full 1M size, so line 2 paired a percentage of 400K with a `1M` label. The window is now inferred from the percentage and token count, which also covers sessions resumed past 400K and (approximately) windows set with `--autocompact`
+- Keep line 1 on the model's full window. When the model name had no `(1M context)` suffix, it repeated line 2's auto-compact window instead
+- Honor `CLAUDE_CONFIG_DIR` (https://github.com/Astro-Han/claude-pace/issues/21, reported by @ewdieckman). The script always read `~/.claude/settings.json`, so effort and `autoCompactWindow` came from the wrong file. `npx claude-pace` and `/claude-pace:setup` now install into that directory too
+
 ## 0.9.6
 
 - Honor the `autoCompactWindow` setting (Claude Code 2.1.311+, also written by `/autocompact`). The status line only read the `CLAUDE_CODE_AUTO_COMPACT_WINDOW` env var, so a cap set in `~/.claude/settings.json` left line 2 measuring against the full 1M window. It now resolves the window with Claude Code's precedence: env var, then the `modelSettings` entry for the current model (matched across `[1m]`, dated, Bedrock and Vertex spellings), then the top-level value. `"auto"` keeps the full window

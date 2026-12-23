@@ -1,6 +1,6 @@
 {
   "name": "claude-pace",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "description": "Claude Code statusline and rate limit tracker. Pure Bash + jq, single file.",
   "bin": {
     "claude-pace": "cli.js"
