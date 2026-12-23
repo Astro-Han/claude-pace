@@ -519,8 +519,26 @@ OUTPUT=$(run_acw 400000 "$(acw_id_input 'claude-opus-4-7')")
 assert_line "env window beats settings window" 2 '15% 400K'
 echo '{"autoCompactWindow":800000,"modelSettings":{"claude-opus-4-7":{"autoCompactWindow":"auto"}}}' >"$ACW_HOME/.claude/settings.json"
 OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(acw_id_input 'claude-opus-4-7')")
-assert_line "per-model \"auto\" overrides top-level and keeps full window" 2 '6% 1M'
+assert_line "per-model \"auto\" overrides top-level; full-window percentage keeps 1M" 2 '6% 1M'
+
+# (h) "auto"/unset: window inferred from used_percentage (CC 2.1.336+)
+auto_input() { # $1 = total_input_tokens, $2 = used_percentage
+  printf '{"model":{"id":"claude-opus-4-7","display_name":"Opus 4.7"},"workspace":{"project_dir":"%s"},"context_window":{"used_percentage":%s,"context_window_size":1000000,"total_input_tokens":%s}}' "$PWD" "$2" "$1"
+}
+OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(auto_input 27962 7)")
+assert_line "auto labels the 400K default" 2 '7% 400K'
+assert_line "model line shows full window when display_name has none" 1 'Opus 4\.7 \(1M\)'
 rm -f "$ACW_HOME/.claude/settings.json"
+OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(auto_input 27962 7)")
+assert_line "unset labels the 400K default" 2 '7% 400K'
+OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(auto_input 0 null)")
+assert_line "unset first frame starts at 400K" 2 '0% 400K'
+OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(auto_input 450000 45)")
+assert_line "session resumed past 400K keeps 1M" 2 '45% 1M'
+OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(auto_input 410000 100)")
+assert_line "overshooting the 400K window keeps its label" 2 '100% 400K'
+OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(auto_input 300000 50)")
+assert_line "window known only to CC is derived" 2 '50% 600K'
 
 # ── Test 30: Cache writes leave no temp files behind ──
 # Through v0.9.2 records went through mktemp + mv. Claude Code cancels the status
