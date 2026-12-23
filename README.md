@@ -81,6 +81,8 @@ Add to `~/.claude/settings.json`:
 }
 ```
 
+If you set `CLAUDE_CONFIG_DIR`, use that directory instead of `~/.claude` in the steps above.
+
 Restart Claude Code. Done.
 
 To remove: delete the `statusLine` block from `~/.claude/settings.json`.

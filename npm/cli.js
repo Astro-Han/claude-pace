@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
 // One-step installer for claude-pace statusline.
-// Copies the Bash script to ~/.claude/ and configures settings.json.
+// Copies the Bash script to the Claude config dir and configures settings.json.
 // After install, Node is not needed. The statusline runs as pure Bash + jq.
 
 const { execSync } = require("child_process");
 const { readFileSync, writeFileSync, copyFileSync, chmodSync, renameSync, existsSync, mkdirSync } = require("fs");
-const { join } = require("path");
+const { join, resolve } = require("path");
 const { homedir, platform } = require("os");
 
 // Platform guard: statusline is Bash, won't run on Windows
@@ -24,11 +24,11 @@ try {
   process.exit(1);
 }
 
-const claudeDir = join(homedir(), ".claude");
+const customDir = process.env.CLAUDE_CONFIG_DIR;
+const claudeDir = customDir ? resolve(customDir) : join(homedir(), ".claude");
 const dest = join(claudeDir, "statusline.sh");
 const settingsPath = join(claudeDir, "settings.json");
 
-// Ensure ~/.claude/ exists
 if (!existsSync(claudeDir)) {
   mkdirSync(claudeDir, { recursive: true });
 }
@@ -48,11 +48,11 @@ if (existsSync(settingsPath)) {
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         settings = parsed;
       } else {
-        console.error("Error: ~/.claude/settings.json is not a JSON object. Fix it manually, then re-run.");
+        console.error(`Error: ${settingsPath} is not a JSON object. Fix it manually, then re-run.`);
         process.exit(1);
       }
     } catch {
-      console.error("Error: ~/.claude/settings.json is not valid JSON. Fix it manually, then re-run.");
+      console.error(`Error: ${settingsPath} is not valid JSON. Fix it manually, then re-run.`);
       process.exit(1);
     }
   }
@@ -60,7 +60,9 @@ if (existsSync(settingsPath)) {
 
 // Merge statusLine config (spread preserves any future sub-fields)
 const updating = settings.statusLine && settings.statusLine.command;
-settings.statusLine = { ...settings.statusLine, type: "command", command: "~/.claude/statusline.sh" };
+// The command is run by a shell, so a custom path must be quoted.
+const command = customDir ? `'${dest.replace(/'/g, "'\\''")}'` : "~/.claude/statusline.sh";
+settings.statusLine = { ...settings.statusLine, type: "command", command };
 
 // Atomic write: tmp file + rename to prevent truncation on crash
 const tmp = settingsPath + ".tmp";

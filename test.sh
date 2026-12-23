@@ -98,7 +98,7 @@ assert_line_count() {
 NOW=$(date +%s)
 # Auto-compact tracking keys off this env var; clear it so the host shell's
 # value can't leak into the baseline tests (Test 29 sets it explicitly).
-unset CLAUDE_CODE_AUTO_COMPACT_WINDOW
+unset CLAUDE_CODE_AUTO_COMPACT_WINDOW CLAUDE_CONFIG_DIR
 REPO_NAME=$(basename "$PWD")
 CURRENT_BRANCH=$(git branch --show-current)
 run() { echo "$1" | bash claude-pace.sh 2>/dev/null | strip_ansi; }
@@ -539,6 +539,29 @@ OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(auto_input 410000 100)")
 assert_line "overshooting the 400K window keeps its label" 2 '100% 400K'
 OUTPUT=$(run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(auto_input 300000 50)")
 assert_line "window known only to CC is derived" 2 '50% 600K'
+
+# (i) CLAUDE_CONFIG_DIR replaces ~/.claude, in the script and the npx installer
+#     https://github.com/Astro-Han/claude-pace/issues/21
+CFG_DIR="$TEST_TMP/it's a config"
+mkdir -p "$CFG_DIR"
+echo '{"autoCompactWindow":800000}' >"$ACW_HOME/.claude/settings.json"
+echo '{"autoCompactWindow":500000,"effortLevel":"low"}' >"$CFG_DIR/settings.json"
+OUTPUT=$(CLAUDE_CONFIG_DIR="$CFG_DIR" run_with_env "$ACW_HOME" "$ACW_RUNTIME" "$(acw_id_input 'claude-opus-4-7')")
+assert_line "CLAUDE_CONFIG_DIR settings supply the window" 2 '12% 500K'
+assert_line "CLAUDE_CONFIG_DIR settings supply effort" 1 ' low'
+rm -f "$ACW_HOME/.claude/settings.json"
+if command -v node >/dev/null; then
+  NPX_DIR="$TEST_TMP/npx" NPX_HOME="$TEST_TMP/npx-home"
+  mkdir -p "$NPX_DIR" "$NPX_HOME"
+  cp npm/cli.js claude-pace.sh "$NPX_DIR/"
+  HOME="$NPX_HOME" CLAUDE_CONFIG_DIR="$CFG_DIR" node "$NPX_DIR/cli.js" >/dev/null
+  OUTPUT=$(sh -c "$(jq -r .statusLine.command "$CFG_DIR/settings.json")" </dev/null; ls -A "$NPX_HOME")
+  assert_line "npx writes a runnable command for CLAUDE_CONFIG_DIR" 1 '^Claude$'
+  assert_line_not "npx leaves the default dir alone" 2 '.'
+  HOME="$NPX_HOME" node "$NPX_DIR/cli.js" >/dev/null
+  OUTPUT=$(jq -r .statusLine.command "$NPX_HOME/.claude/settings.json")
+  assert_line "npx default command is unchanged" 1 '^~/\.claude/statusline\.sh$'
+fi
 
 # ── Test 30: Cache writes leave no temp files behind ──
 # Through v0.9.2 records went through mktemp + mv. Claude Code cancels the status

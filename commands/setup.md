@@ -23,9 +23,11 @@ If jq is not found, tell the user to install it (`brew install jq` on macOS, `ap
 ## Step 2: Install the bundled script
 
 ```bash
-mkdir -p ~/.claude
-cp "${CLAUDE_PLUGIN_ROOT}/claude-pace.sh" ~/.claude/statusline.sh
-chmod +x ~/.claude/statusline.sh
+CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+mkdir -p "$CONFIG_DIR"
+cp "${CLAUDE_PLUGIN_ROOT}/claude-pace.sh" "$CONFIG_DIR/statusline.sh"
+chmod +x "$CONFIG_DIR/statusline.sh"
+echo "${CLAUDE_CONFIG_DIR:-default}"
 ```
 
 If the `cp` fails because the source path does not exist, the plugin installation
@@ -33,6 +35,10 @@ itself is broken. Stop and tell the user to reinstall the plugin. Do not fall ba
 to downloading the script from the network.
 
 ## Step 3: Configure statusline
+
+If Step 2 printed a path instead of `default`, use that directory in place of
+`~/.claude` in the rest of this command. In `command`, write it as an absolute
+path wrapped in single quotes, because a shell runs it.
 
 Read `~/.claude/settings.json` with the Read tool. Then use the Edit tool to add or update the `statusLine` key:
 
